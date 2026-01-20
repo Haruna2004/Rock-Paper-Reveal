@@ -3,17 +3,30 @@ import { Platform } from "react-native";
 const tintColorLight = "#007AFF";
 const tintColorDark = "#0A84FF";
 
+export const GameColors = {
+  player1: "#4A90E2",
+  player2: "#E74C3C",
+  neutralDark: "#2C3E50",
+  victoryGold: "#F39C12",
+  gameBackground: "#ECF0F1",
+  cardBack: "#FFFFFF",
+  cardFace: "#34495E",
+  winGlow: "rgba(243, 156, 18, 0.3)",
+  draw: "#95A5A6",
+  divider: "#BDC3C7",
+};
+
 export const Colors = {
   light: {
-    text: "#11181C",
+    text: "#2C3E50",
     buttonText: "#FFFFFF",
     tabIconDefault: "#687076",
     tabIconSelected: tintColorLight,
     link: "#007AFF",
-    backgroundRoot: "#FFFFFF", // Elevation 0
-    backgroundDefault: "#F2F2F2", // Elevation 1
-    backgroundSecondary: "#E6E6E6", // Elevation 2
-    backgroundTertiary: "#D9D9D9", // Elevation 3
+    backgroundRoot: "#ECF0F1",
+    backgroundDefault: "#F2F2F2",
+    backgroundSecondary: "#E6E6E6",
+    backgroundTertiary: "#D9D9D9",
   },
   dark: {
     text: "#ECEDEE",
@@ -21,10 +34,10 @@ export const Colors = {
     tabIconDefault: "#9BA1A6",
     tabIconSelected: tintColorDark,
     link: "#0A84FF",
-    backgroundRoot: "#1F2123", // Elevation 0
-    backgroundDefault: "#2A2C2E", // Elevation 1
-    backgroundSecondary: "#353739", // Elevation 2
-    backgroundTertiary: "#404244", // Elevation 3
+    backgroundRoot: "#1F2123",
+    backgroundDefault: "#2A2C2E",
+    backgroundSecondary: "#353739",
+    backgroundTertiary: "#404244",
   },
 };
 
@@ -89,17 +102,18 @@ export const Typography = {
     lineHeight: 24,
     fontWeight: "400" as const,
   },
+  score: {
+    fontSize: 48,
+    lineHeight: 56,
+    fontWeight: "700" as const,
+  },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: "system-ui",
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: "ui-serif",
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: "ui-rounded",
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: "ui-monospace",
   },
   default: {
