@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
-import { View, StyleSheet, Pressable, Dimensions, Platform } from "react-native";
+import { View, StyleSheet, Pressable, Dimensions, Platform, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -14,6 +14,9 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { GameColors, Spacing, BorderRadius } from "@/constants/theme";
+
+const cardBackBlue = require("../../assets/images/cards/card-back-blue.png");
+const cardBackRed = require("../../assets/images/cards/card-back-red.png");
 
 type Choice = "rock" | "paper" | "scissors";
 type GameState = "waiting" | "player1_selected" | "player2_selected" | "both_selected" | "revealed";
@@ -62,6 +65,7 @@ interface GameCardProps {
   isRevealed: boolean;
   isDisabled: boolean;
   playerColor: string;
+  cardBackImage: any;
   onSelect: () => void;
   testID?: string;
 }
@@ -74,6 +78,7 @@ function GameCard({
   isRevealed,
   isDisabled,
   playerColor,
+  cardBackImage,
   onSelect,
   testID,
 }: GameCardProps) {
@@ -140,19 +145,17 @@ function GameCard({
       disabled={isDisabled}
       style={[
         styles.card,
-        isSelected && { borderColor: playerColor, borderWidth: 3 },
+        isSelected && { borderColor: playerColor, borderWidth: 4, shadowColor: playerColor, shadowOpacity: 0.4, shadowRadius: 8 },
         cardStyle,
       ]}
     >
       <Animated.View style={[styles.cardInner, scaleAnimation]}>
         <Animated.View style={[styles.cardFaceContainer, frontOpacity]}>
-          <View style={styles.cardFront}>
-            <ThemedText style={styles.cardQuestion}>?</ThemedText>
-          </View>
+          <Image source={cardBackImage} style={styles.cardBackImage} resizeMode="cover" />
         </Animated.View>
         <Animated.View style={[styles.cardFaceContainer, styles.cardBackContainer, backOpacity]}>
           <View style={styles.cardBackContent}>
-            <Feather name={getIcon(choice)} size={36} color="#FFFFFF" />
+            <Feather name={getIcon(choice)} size={40} color="#FFFFFF" />
             <ThemedText style={styles.cardLabel}>{getChoiceLabel(choice)}</ThemedText>
           </View>
         </Animated.View>
@@ -185,6 +188,7 @@ function PlayerZone({
   inverted = false,
 }: PlayerZoneProps) {
   const playerColor = player === 1 ? GameColors.player1 : GameColors.player2;
+  const cardBackImage = player === 1 ? cardBackBlue : cardBackRed;
   const glowOpacity = useSharedValue(0);
 
   useEffect(() => {
@@ -234,6 +238,7 @@ function PlayerZone({
             isRevealed={isRevealed && selectedIndex === index}
             isDisabled={isDisabled || selectedIndex !== null}
             playerColor={playerColor}
+            cardBackImage={cardBackImage}
             onSelect={() => onSelectCard(index)}
           />
         ))}
@@ -443,7 +448,8 @@ export default function GameScreen() {
 }
 
 const { width } = Dimensions.get("window");
-const CARD_SIZE = Math.min(85, (width - Spacing["3xl"] * 4) / 3);
+const CARD_WIDTH = Math.min(90, (width - Spacing["3xl"] * 4) / 3);
+const CARD_HEIGHT = CARD_WIDTH * 1.4;
 
 const styles = StyleSheet.create({
   container: {
@@ -476,20 +482,20 @@ const styles = StyleSheet.create({
   cardsContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   card: {
-    width: CARD_SIZE,
-    height: CARD_SIZE * 1.25,
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
     borderRadius: BorderRadius.sm,
     backgroundColor: GameColors.cardBack,
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
     borderWidth: 2,
     borderColor: "transparent",
     overflow: "hidden",
@@ -508,13 +514,10 @@ const styles = StyleSheet.create({
   cardBackContainer: {
     zIndex: 1,
   },
-  cardFront: {
+  cardBackImage: {
     width: "100%",
     height: "100%",
-    backgroundColor: GameColors.cardBack,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.sm - 2,
   },
   cardBackContent: {
     width: "100%",
@@ -522,20 +525,15 @@ const styles = StyleSheet.create({
     backgroundColor: GameColors.cardFace,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: BorderRadius.sm,
-  },
-  cardQuestion: {
-    fontSize: 32,
-    fontWeight: "400",
-    color: GameColors.neutralDark,
+    borderRadius: BorderRadius.sm - 2,
   },
   cardLabel: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "700",
     color: "#FFFFFF",
-    marginTop: Spacing.xs,
+    marginTop: Spacing.sm,
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   waitingIndicator: {
     flexDirection: "row",
