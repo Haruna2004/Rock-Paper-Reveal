@@ -8,11 +8,8 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
   withSequence,
-  withDelay,
   withTiming,
-  runOnJS,
   interpolate,
-  Easing,
 } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
@@ -81,22 +78,22 @@ function GameCard({
   testID,
 }: GameCardProps) {
   const scale = useSharedValue(1);
-  const flipProgress = useSharedValue(0);
+  const revealProgress = useSharedValue(0);
 
   useEffect(() => {
     if (isRevealed) {
-      flipProgress.value = withSpring(1, {
-        damping: 15,
+      revealProgress.value = withSpring(1, {
+        damping: 12,
         stiffness: 100,
       });
     } else {
-      flipProgress.value = 0;
+      revealProgress.value = 0;
     }
   }, [isRevealed]);
 
   const handlePressIn = () => {
     if (!isDisabled) {
-      scale.value = withSpring(1.05, { damping: 15, stiffness: 200 });
+      scale.value = withSpring(1.08, { damping: 15, stiffness: 200 });
     }
   };
 
@@ -113,34 +110,26 @@ function GameCard({
     }
   };
 
-  const animatedStyle = useAnimatedStyle(() => {
-    const rotateY = interpolate(flipProgress.value, [0, 1], [0, 180]);
+  const cardStyle = useAnimatedStyle(() => {
     return {
-      transform: [
-        { scale: scale.value },
-        { perspective: 1000 },
-        { rotateY: `${rotateY}deg` },
-      ],
+      transform: [{ scale: scale.value }],
       opacity: isDisabled && !isSelected ? 0.4 : 1,
     };
   });
 
-  const frontStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(flipProgress.value, [0, 0.5], [1, 0]);
-    return {
-      opacity,
-      backfaceVisibility: "hidden" as const,
-    };
-  });
+  const frontOpacity = useAnimatedStyle(() => ({
+    opacity: interpolate(revealProgress.value, [0, 0.5, 1], [1, 0, 0]),
+  }));
 
-  const backStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(flipProgress.value, [0.5, 1], [0, 1]);
-    return {
-      opacity,
-      transform: [{ rotateY: "180deg" }],
-      backfaceVisibility: "hidden" as const,
-    };
-  });
+  const backOpacity = useAnimatedStyle(() => ({
+    opacity: interpolate(revealProgress.value, [0, 0.5, 1], [0, 0, 1]),
+  }));
+
+  const scaleAnimation = useAnimatedStyle(() => ({
+    transform: [
+      { scale: interpolate(revealProgress.value, [0, 0.3, 0.6, 1], [1, 0.9, 1.1, 1]) },
+    ],
+  }));
 
   return (
     <AnimatedPressable
@@ -152,15 +141,21 @@ function GameCard({
       style={[
         styles.card,
         isSelected && { borderColor: playerColor, borderWidth: 3 },
-        animatedStyle,
+        cardStyle,
       ]}
     >
-      <Animated.View style={[styles.cardFace, frontStyle]}>
-        <ThemedText style={styles.cardQuestion}>?</ThemedText>
-      </Animated.View>
-      <Animated.View style={[styles.cardFace, styles.cardBack, backStyle]}>
-        <Feather name={getIcon(choice)} size={40} color="#FFFFFF" />
-        <ThemedText style={styles.cardLabel}>{getChoiceLabel(choice)}</ThemedText>
+      <Animated.View style={[styles.cardInner, scaleAnimation]}>
+        <Animated.View style={[styles.cardFaceContainer, frontOpacity]}>
+          <View style={styles.cardFront}>
+            <ThemedText style={styles.cardQuestion}>?</ThemedText>
+          </View>
+        </Animated.View>
+        <Animated.View style={[styles.cardFaceContainer, styles.cardBackContainer, backOpacity]}>
+          <View style={styles.cardBackContent}>
+            <Feather name={getIcon(choice)} size={36} color="#FFFFFF" />
+            <ThemedText style={styles.cardLabel}>{getChoiceLabel(choice)}</ThemedText>
+          </View>
+        </Animated.View>
       </Animated.View>
     </AnimatedPressable>
   );
@@ -448,7 +443,7 @@ export default function GameScreen() {
 }
 
 const { width } = Dimensions.get("window");
-const CARD_SIZE = Math.min(80, (width - Spacing["3xl"] * 4) / 3);
+const CARD_SIZE = Math.min(85, (width - Spacing["3xl"] * 4) / 3);
 
 const styles = StyleSheet.create({
   container: {
@@ -497,15 +492,37 @@ const styles = StyleSheet.create({
     elevation: 4,
     borderWidth: 2,
     borderColor: "transparent",
+    overflow: "hidden",
   },
-  cardFace: {
+  cardInner: {
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cardFaceContainer: {
     ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cardBackContainer: {
+    zIndex: 1,
+  },
+  cardFront: {
+    width: "100%",
+    height: "100%",
+    backgroundColor: GameColors.cardBack,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: BorderRadius.sm,
   },
-  cardBack: {
+  cardBackContent: {
+    width: "100%",
+    height: "100%",
     backgroundColor: GameColors.cardFace,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: BorderRadius.sm,
   },
   cardQuestion: {
     fontSize: 32,
@@ -513,10 +530,12 @@ const styles = StyleSheet.create({
     color: GameColors.neutralDark,
   },
   cardLabel: {
-    fontSize: 12,
-    fontWeight: "500",
+    fontSize: 11,
+    fontWeight: "600",
     color: "#FFFFFF",
     marginTop: Spacing.xs,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   waitingIndicator: {
     flexDirection: "row",
