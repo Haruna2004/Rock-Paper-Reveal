@@ -7,8 +7,6 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  withSequence,
-  withTiming,
   interpolate,
 } from "react-native-reanimated";
 
@@ -24,7 +22,6 @@ type GameState = "waiting" | "player1_selected" | "player2_selected" | "both_sel
 const CHOICES: Choice[] = ["rock", "paper", "scissors"];
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-const IS_SMALL_SCREEN = SCREEN_HEIGHT < 700;
 
 const getIcon = (choice: Choice): keyof typeof Feather.glyphMap => {
   switch (choice) {
@@ -39,6 +36,13 @@ const getIcon = (choice: Choice): keyof typeof Feather.glyphMap => {
 
 const getChoiceLabel = (choice: Choice): string => {
   return choice.charAt(0).toUpperCase() + choice.slice(1);
+};
+
+const getWinReason = (winner: Choice, loser: Choice): string => {
+  if (winner === "rock") return "rock crushes scissors";
+  if (winner === "paper") return "paper covers rock";
+  if (winner === "scissors") return "scissors cuts paper";
+  return "";
 };
 
 const shuffleArray = <T,>(array: T[]): T[] => {
@@ -101,7 +105,7 @@ function GameCard({
 
   const handlePressIn = () => {
     if (!isDisabled) {
-      scale.value = withSpring(1.08, { damping: 15, stiffness: 200 });
+      scale.value = withSpring(1.05, { damping: 15, stiffness: 200 });
     }
   };
 
@@ -148,7 +152,7 @@ function GameCard({
       disabled={isDisabled}
       style={[
         styles.card,
-        isSelected && { borderColor: playerColor, borderWidth: 4, shadowColor: playerColor, shadowOpacity: 0.4, shadowRadius: 8 },
+        isSelected && { borderColor: playerColor, borderWidth: 3 },
         cardStyle,
       ]}
     >
@@ -158,7 +162,7 @@ function GameCard({
         </Animated.View>
         <Animated.View style={[styles.cardFaceContainer, styles.cardBackContainer, backOpacity]}>
           <View style={styles.cardBackContent}>
-            <Feather name={getIcon(choice)} size={IS_SMALL_SCREEN ? 32 : 40} color="#FFFFFF" />
+            <Feather name={getIcon(choice)} size={36} color="#FFFFFF" />
             <ThemedText style={styles.cardLabel}>{getChoiceLabel(choice)}</ThemedText>
           </View>
         </Animated.View>
@@ -173,8 +177,6 @@ interface PlayerZoneProps {
   selectedIndex: number | null;
   isRevealed: boolean;
   isDisabled: boolean;
-  score: number;
-  isWinner: boolean;
   onSelectCard: (index: number) => void;
   inverted?: boolean;
 }
@@ -185,33 +187,11 @@ function PlayerZone({
   selectedIndex,
   isRevealed,
   isDisabled,
-  score,
-  isWinner,
   onSelectCard,
   inverted = false,
 }: PlayerZoneProps) {
   const playerColor = player === 1 ? GameColors.player1 : GameColors.player2;
   const cardBackImage = player === 1 ? cardBackBlue : cardBackRed;
-  const glowOpacity = useSharedValue(0);
-
-  useEffect(() => {
-    if (isWinner) {
-      glowOpacity.value = withSequence(
-        withTiming(1, { duration: 300 }),
-        withTiming(0.5, { duration: 200 }),
-        withTiming(1, { duration: 200 }),
-        withTiming(0.6, { duration: 300 })
-      );
-    } else {
-      glowOpacity.value = 0;
-    }
-  }, [isWinner]);
-
-  const glowStyle = useAnimatedStyle(() => ({
-    borderWidth: 4,
-    borderColor: GameColors.victoryGold,
-    opacity: glowOpacity.value,
-  }));
 
   return (
     <View
@@ -220,9 +200,6 @@ function PlayerZone({
         { transform: inverted ? [{ rotate: "180deg" }] : [] },
       ]}
     >
-      {isWinner ? (
-        <Animated.View style={[StyleSheet.absoluteFill, styles.winnerGlow, glowStyle]} />
-      ) : null}
       <View style={styles.cardsContainer}>
         {cards.map((choice, index) => (
           <GameCard
@@ -238,22 +215,6 @@ function PlayerZone({
           />
         ))}
       </View>
-      <View style={styles.playerFooter}>
-        <ThemedText style={[styles.playerLabel, { color: playerColor }]}>
-          Player {player}
-        </ThemedText>
-        <ThemedText style={[styles.playerScore, { color: playerColor }]}>
-          {score}
-        </ThemedText>
-      </View>
-      {selectedIndex !== null && !isRevealed ? (
-        <View style={styles.waitingIndicator}>
-          <Feather name="check-circle" size={20} color={playerColor} />
-          <ThemedText style={[styles.waitingText, { color: playerColor }]}>
-            Ready!
-          </ThemedText>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -268,9 +229,6 @@ export default function GameScreen() {
   const [player1Score, setPlayer1Score] = useState(0);
   const [player2Score, setPlayer2Score] = useState(0);
   const [winner, setWinner] = useState<"player1" | "player2" | "draw" | null>(null);
-  const [resultMessage, setResultMessage] = useState<string>("");
-
-  const buttonScale = useSharedValue(1);
 
   const handlePlayer1Select = useCallback((index: number) => {
     if (player1Selection !== null) return;
@@ -302,18 +260,15 @@ export default function GameScreen() {
 
         if (result === "player1") {
           setPlayer1Score((s) => s + 1);
-          setResultMessage("Player 1 Wins!");
           if (Platform.OS !== "web") {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
         } else if (result === "player2") {
           setPlayer2Score((s) => s + 1);
-          setResultMessage("Player 2 Wins!");
           if (Platform.OS !== "web") {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
         } else {
-          setResultMessage("Draw!");
           if (Platform.OS !== "web") {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
           }
@@ -334,7 +289,6 @@ export default function GameScreen() {
     setPlayer1Selection(null);
     setPlayer2Selection(null);
     setWinner(null);
-    setResultMessage("");
     setGameState("waiting");
   };
 
@@ -347,16 +301,38 @@ export default function GameScreen() {
     setPlayer2Score(0);
   };
 
-  const buttonAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: buttonScale.value }],
-  }));
-
-  const handleButtonPressIn = () => {
-    buttonScale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+  const getStatusText = (): string => {
+    if (gameState === "revealed") {
+      if (winner === "draw") {
+        return "Draw! Same choice";
+      }
+      const winnerColor = winner === "player1" ? "Blue" : "Red";
+      const p1Choice = player1Cards[player1Selection!];
+      const p2Choice = player2Cards[player2Selection!];
+      const winningChoice = winner === "player1" ? p1Choice : p2Choice;
+      const losingChoice = winner === "player1" ? p2Choice : p1Choice;
+      return `${winnerColor} wins! ${getWinReason(winningChoice, losingChoice)}`;
+    }
+    if (gameState === "waiting") {
+      return "Your Turn: Both";
+    }
+    if (gameState === "player1_selected") {
+      return "Your Turn: Red";
+    }
+    if (gameState === "player2_selected") {
+      return "Your Turn: Blue";
+    }
+    return "Revealing...";
   };
 
-  const handleButtonPressOut = () => {
-    buttonScale.value = withSpring(1, { damping: 15, stiffness: 200 });
+  const getStatusColor = (): string => {
+    if (gameState === "revealed") {
+      if (winner === "draw") return GameColors.draw;
+      return winner === "player1" ? GameColors.player1 : GameColors.player2;
+    }
+    if (gameState === "player1_selected") return GameColors.player2;
+    if (gameState === "player2_selected") return GameColors.player1;
+    return GameColors.neutralDark;
   };
 
   return (
@@ -367,75 +343,42 @@ export default function GameScreen() {
         selectedIndex={player2Selection}
         isRevealed={gameState === "revealed"}
         isDisabled={gameState === "revealed"}
-        score={player2Score}
-        isWinner={winner === "player2"}
         onSelectCard={handlePlayer2Select}
         inverted
       />
 
-      <View style={styles.divider}>
-        <View style={styles.dividerLine} />
-        <View style={styles.centerContent}>
-          <View style={styles.scoreContainer}>
-            <ThemedText style={[styles.scoreLarge, { color: GameColors.player1 }]}>
-              {player1Score}
-            </ThemedText>
-            <ThemedText style={styles.scoreSeparator}>-</ThemedText>
-            <ThemedText style={[styles.scoreLarge, { color: GameColors.player2 }]}>
-              {player2Score}
-            </ThemedText>
-          </View>
-          {gameState === "revealed" ? (
-            <View style={styles.resultContainer}>
-              <ThemedText
-                style={[
-                  styles.resultText,
-                  {
-                    color:
-                      winner === "player1"
-                        ? GameColors.player1
-                        : winner === "player2"
-                        ? GameColors.player2
-                        : GameColors.draw,
-                  },
-                ]}
-              >
-                {resultMessage}
-              </ThemedText>
-              <View style={styles.buttonRow}>
-                <AnimatedPressable
-                  testID="button-new-round"
-                  onPress={handleNewRound}
-                  onPressIn={handleButtonPressIn}
-                  onPressOut={handleButtonPressOut}
-                  style={[styles.actionButton, styles.primaryButton, buttonAnimatedStyle]}
-                >
-                  <Feather name="refresh-cw" size={16} color="#FFFFFF" />
-                  <ThemedText style={styles.buttonText}>New Round</ThemedText>
-                </AnimatedPressable>
-                <Pressable
-                  testID="button-reset"
-                  onPress={handleReset}
-                  style={styles.resetButton}
-                >
-                  <Feather name="rotate-ccw" size={14} color={GameColors.neutralDark} />
-                  <ThemedText style={styles.resetButtonText}>Reset</ThemedText>
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <ThemedText style={styles.instructionText}>
-              {gameState === "waiting"
-                ? "Each player: tap a card!"
-                : gameState === "player1_selected"
-                ? "Player 2: make your pick!"
-                : gameState === "player2_selected"
-                ? "Player 1: make your pick!"
-                : "Revealing..."}
-            </ThemedText>
-          )}
+      <View style={styles.centerSection}>
+        <Pressable
+          testID="button-reset"
+          onPress={handleReset}
+          style={styles.iconButton}
+        >
+          <Feather name="rotate-ccw" size={22} color={GameColors.neutralDark} />
+        </Pressable>
+
+        <View style={styles.scoreRow}>
+          <ThemedText style={[styles.score, { color: GameColors.player1 }]}>
+            {player1Score}
+          </ThemedText>
+          <View style={styles.scoreGap} />
+          <ThemedText style={[styles.score, { color: GameColors.player2 }]}>
+            {player2Score}
+          </ThemedText>
         </View>
-        <View style={styles.dividerLine} />
+
+        <Pressable
+          testID="button-replay"
+          onPress={handleNewRound}
+          style={styles.iconButton}
+        >
+          <Feather name="refresh-cw" size={22} color={GameColors.neutralDark} />
+        </Pressable>
+      </View>
+
+      <View style={styles.statusContainer}>
+        <ThemedText style={[styles.statusText, { color: getStatusColor() }]}>
+          {getStatusText()}
+        </ThemedText>
       </View>
 
       <PlayerZone
@@ -444,15 +387,13 @@ export default function GameScreen() {
         selectedIndex={player1Selection}
         isRevealed={gameState === "revealed"}
         isDisabled={gameState === "revealed"}
-        score={player1Score}
-        isWinner={winner === "player1"}
         onSelectCard={handlePlayer1Select}
       />
     </View>
   );
 }
 
-const CARD_WIDTH = Math.min(80, (SCREEN_WIDTH - Spacing["2xl"] * 4) / 3);
+const CARD_WIDTH = Math.min(100, (SCREEN_WIDTH - Spacing["xl"] * 4) / 3);
 const CARD_HEIGHT = CARD_WIDTH * 1.4;
 
 const styles = StyleSheet.create({
@@ -464,44 +405,25 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    minHeight: 180,
-  },
-  winnerGlow: {
-    borderRadius: BorderRadius.lg,
-    margin: Spacing.sm,
-  },
-  playerFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: Spacing.md,
-    gap: Spacing.sm,
-  },
-  playerLabel: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  playerScore: {
-    fontSize: 24,
-    fontWeight: "700",
+    paddingHorizontal: Spacing.lg,
   },
   cardsContainer: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   card: {
     width: CARD_WIDTH,
     height: CARD_HEIGHT,
-    borderRadius: BorderRadius.xs,
+    borderRadius: BorderRadius.md,
     backgroundColor: GameColors.cardBack,
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 4,
     borderWidth: 2,
     borderColor: "transparent",
     overflow: "hidden",
@@ -523,7 +445,7 @@ const styles = StyleSheet.create({
   cardBackImage: {
     width: "100%",
     height: "100%",
-    borderRadius: BorderRadius.xs - 2,
+    borderRadius: BorderRadius.md - 2,
   },
   cardBackContent: {
     width: "100%",
@@ -531,101 +453,50 @@ const styles = StyleSheet.create({
     backgroundColor: GameColors.cardFace,
     justifyContent: "center",
     alignItems: "center",
-    borderRadius: BorderRadius.xs - 2,
+    borderRadius: BorderRadius.md - 2,
   },
   cardLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     color: "#FFFFFF",
-    marginTop: Spacing.xs,
+    marginTop: Spacing.sm,
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  waitingIndicator: {
+  centerSection: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: Spacing.sm,
-    gap: Spacing.xs,
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
   },
-  waitingText: {
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+    opacity: 0.6,
+  },
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  score: {
+    fontSize: 48,
+    fontWeight: "700",
+    lineHeight: 56,
+  },
+  scoreGap: {
+    width: Spacing["2xl"],
+  },
+  statusContainer: {
+    alignItems: "center",
+    paddingBottom: Spacing.md,
+  },
+  statusText: {
     fontSize: 14,
     fontWeight: "500",
-  },
-  divider: {
-    paddingVertical: Spacing.xs,
-    paddingHorizontal: Spacing.lg,
-    alignItems: "center",
-  },
-  dividerLine: {
-    height: 1,
-    width: "100%",
-    backgroundColor: GameColors.divider,
-  },
-  centerContent: {
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-  },
-  scoreContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  scoreLarge: {
-    fontSize: 36,
-    fontWeight: "700",
-    lineHeight: 42,
-  },
-  scoreSeparator: {
-    fontSize: 24,
-    fontWeight: "400",
-    color: GameColors.divider,
-    marginHorizontal: Spacing.md,
-  },
-  instructionText: {
-    fontSize: 13,
-    color: GameColors.neutralDark,
-    opacity: 0.7,
-    marginTop: Spacing.xs,
-  },
-  resultContainer: {
-    alignItems: "center",
-    marginTop: Spacing.xs,
-  },
-  resultText: {
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: Spacing.sm,
-  },
-  buttonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  actionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.full,
-    gap: Spacing.xs,
-  },
-  primaryButton: {
-    backgroundColor: GameColors.victoryGold,
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-  resetButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.xs,
-  },
-  resetButtonText: {
-    fontSize: 13,
-    color: GameColors.neutralDark,
-    opacity: 0.7,
   },
 });
